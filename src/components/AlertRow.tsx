@@ -3,7 +3,9 @@
 // design_reference の AlertRow を RN 化。
 // ─────────────────────────────────────────────────────────────
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Icon } from './icons';
 import type { Reminder } from '@/types';
 import { fmtTime } from '@/lib/datetime';
 import { useColors } from '@/store/ThemeContext';
@@ -19,39 +21,37 @@ const KIND_ALERT: Record<Reminder['kind'], { tone: 'accent' | 'neutral' }> = {
 
 export function AlertRow({ r, last }: { r: Reminder; last: boolean }) {
   const c = useColors();
+  const router = useRouter();
   const meta = KIND_ALERT[r.kind];
   const big = r.kind === 'packing' || r.kind === 'final';
   return (
-    <View
-      style={{
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="この通知の旅程を開きます"
+      onPress={() => router.push(`/trip/${r.tripId}`)}
+      style={({ pressed }) => ({
         flexDirection: 'row',
+        alignItems: 'center',
         gap: 14,
         paddingVertical: 14,
-        borderBottomWidth: last ? 0 : 1,
+        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
         borderBottomColor: c.line,
-      }}
+        opacity: pressed ? 0.6 : 1,
+      })}
     >
-      <View style={{ width: 52, alignItems: 'flex-end', paddingTop: 1 }}>
+      <View style={{ width: 48, alignItems: 'flex-start', paddingTop: 1 }}>
         <Mono style={{ fontSize: 15, color: c.ink, fontWeight: '500' }}>{fmtTime(r.when)}</Mono>
       </View>
-      <View
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: 99,
-          marginTop: 6,
-          backgroundColor: big ? c.accent : c.lineStrong,
-        }}
-      />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <Text style={{ fontSize: 15, fontWeight: big ? '600' : '500', color: c.ink }}>{r.label}</Text>
           <Tag tone={meta.tone}>{r.lead}</Tag>
         </View>
         <Text style={{ fontSize: 12.5, color: c.ink2, marginTop: 3 }}>
-          {r.sub} <Text style={{ color: c.ink3 }}>· {r.tripTitle}</Text>
+          {r.sub ? `${r.sub} · ` : ''}{r.tripTitle}
         </Text>
       </View>
-    </View>
+      <Icon name="chevron" size={15} color={c.ink3} />
+    </Pressable>
   );
 }

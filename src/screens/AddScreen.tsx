@@ -3,12 +3,26 @@
 //   ・大まかなテキストを入力するとリアルタイムでパース＆リスト化
 //   ・mode='edit' のときは既存の旅程を読み込んで上書き保存
 // ─────────────────────────────────────────────────────────────
-import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  InputAccessoryView,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { Scope, Severity } from '@/types';
 import { D, fmtMD, fmtTime } from '@/lib/datetime';
-import { MONO_FONT } from '@/lib/theme';
+import { contentWidth } from '@/lib/layout';
+import { haptic } from '@/lib/haptics';
 import { KIND } from '@/lib/constants';
 import { parseItinerary } from '@/features/itinerary/parseItinerary';
 import { useColors } from '@/store/ThemeContext';
@@ -47,12 +61,31 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
   const [hasStay, setHasStay] = useState<boolean>(existing ? !!existing.stay : true);
   const [hotel, setHotel] = useState(existing?.stay?.hotel ?? '');
   const [raw, setRaw] = useState(existing ? itemsToText(existing.items) : '');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const insets = useSafeAreaInsets();
 
-  const items = useMemo(() => parseItinerary(raw), [raw]);
+  const editYear = existing ? Number(existing.start.slice(0, 4)) : undefined;
+  const items = useMemo(() => parseItinerary(raw, editYear), [raw, editYear]);
   const valid = place.trim().length > 0 && items.length > 0;
 
+  const goBack = () => {
+    Keyboard.dismiss();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
+  const insertExample = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    setRaw(`${d.getMonth() + 1}/${d.getDate()} 9:00 自宅を出発\n12:00 ランチ\n15:00 観光`);
+  };
+
   const onSubmit = async () => {
-    if (!valid) return;
+    if (!valid || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    Keyboard.dismiss();
     const dates = items.map((i) => i.at).sort();
     const start = dates[0].slice(0, 10);
     const end = dates[dates.length - 1].slice(0, 10);
@@ -71,12 +104,21 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
       items,
     };
 
-    if (mode === 'edit' && tripId) {
-      await updateTrip(tripId, base);
-      router.back();
-    } else {
-      const created = await addTrip(base);
-      router.replace(`/trip/${created.id}`);
+    try {
+      if (mode === 'edit' && tripId) {
+        await updateTrip(tripId, base);
+        haptic('success');
+        goBack();
+      } else {
+        const created = await addTrip(base);
+        haptic('success');
+        router.replace(`/trip/${created.id}`);
+      }
+    } catch {
+      Alert.alert('保存できませんでした', '入力内容はそのまま残っています。もう一度お試しください。');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -84,45 +126,54 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <Header
         title={mode === 'edit' ? '旅程を編集' : '旅程を追加'}
-        sub={mode === 'edit' ? 'EDIT' : 'NEW'}
-        left={<RoundBtn icon="back" onPress={() => router.back()} />}
+        left={<RoundBtn icon="back" onPress={goBack} />}
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={8}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 }}
+          contentContainerStyle={[contentWidth, { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 }]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
           <TextField label="行き先" value={place} onChangeText={setPlace} placeholder="例: 大阪" />
           <TextField label="旅程名（任意）" value={title} onChangeText={setTitle} placeholder="例: 大阪 出張" />
 
           {/* 大まかな旅程テキスト */}
-          <Text style={{ fontSize: 12, color: c.ink2, fontWeight: '600', marginBottom: 6, letterSpacing: 0.3 }}>
-            大まかな旅程
-          </Text>
-          <Text style={{ fontSize: 12, color: c.ink3, marginBottom: 8, lineHeight: 19 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+            <Text style={{ fontSize: 13, color: c.ink2, fontWeight: '600', marginLeft: 2 }}>大まかな旅程</Text>
+            {!raw.trim() ? (
+              <Pressable accessibilityRole="button" onPress={insertExample} hitSlop={8} style={{ paddingVertical: 6 }}>
+                <Text style={{ color: c.accent, fontSize: 13, fontWeight: '600' }}>入力例を使う</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Text style={{ fontSize: 13, color: c.ink2, marginBottom: 8, marginTop: 4, lineHeight: 19 }}>
             日付と時刻を1行ずつ。日付は次の行に引き継がれます。
           </Text>
           <TextInput
+            accessibilityLabel="大まかな旅程"
             value={raw}
             onChangeText={setRaw}
             multiline
+            inputAccessoryViewID={Platform.OS === 'ios' ? 'itinerary-keyboard' : undefined}
+            keyboardAppearance={c.dark ? 'dark' : 'light'}
+            selectionColor={c.accent}
             placeholder={'6/12 7:09 のぞみ211号\n9:30 京都駅\n12:00 清水寺'}
             placeholderTextColor={c.ink3}
             style={{
-              minHeight: 130,
-              padding: 14,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: c.lineStrong,
+              minHeight: 150,
+              padding: 16,
+              borderRadius: 16,
+              borderCurve: 'continuous',
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: c.line,
               backgroundColor: c.surface,
               color: c.ink,
-              fontFamily: MONO_FONT,
-              fontSize: 13.5,
-              lineHeight: 22,
+              fontSize: 16,
+              lineHeight: 25,
               textAlignVertical: 'top',
             }}
           />
@@ -132,10 +183,10 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
             <View
               style={{
                 marginTop: 12,
-                backgroundColor: c.surfaceSoft,
-                borderWidth: 1,
+                backgroundColor: c.surface,
+                borderWidth: StyleSheet.hairlineWidth,
                 borderColor: c.line,
-                borderRadius: 14,
+                borderRadius: 16,
                 paddingHorizontal: 14,
               }}
             >
@@ -150,11 +201,11 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
                     gap: 12,
                     alignItems: 'center',
                     paddingVertical: 9,
-                    borderTopWidth: 1,
+                    borderTopWidth: StyleSheet.hairlineWidth,
                     borderTopColor: c.line,
                   }}
                 >
-                  <Mono style={{ fontSize: 12.5, color: c.ink2, width: 74 }}>
+                  <Mono style={{ fontSize: 12.5, color: c.ink2, width: 88 }}>
                     {fmtMD(D(it.at))} {fmtTime(D(it.at))}
                   </Mono>
                   <Text style={{ fontSize: 13.5, color: c.ink, flex: 1 }} numberOfLines={1}>
@@ -176,7 +227,7 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
             ]}
             onChange={setScope}
           />
-          <Text style={{ fontSize: 11.5, color: c.ink3, marginTop: 7, marginLeft: 2, lineHeight: 17 }}>
+          <Text style={{ fontSize: 12.5, color: c.ink2, marginTop: 7, marginLeft: 2, lineHeight: 17 }}>
             国際線・早朝出発は通知が自動で2回に増えます
           </Text>
 
@@ -196,9 +247,9 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
           <View
             style={{
               backgroundColor: c.surface,
-              borderWidth: 1,
+              borderWidth: StyleSheet.hairlineWidth,
               borderColor: c.line,
-              borderRadius: 14,
+              borderRadius: 20,
               paddingHorizontal: 16,
               marginTop: 18,
             }}
@@ -209,7 +260,7 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
                 alignItems: 'center',
                 gap: 12,
                 paddingVertical: 12,
-                borderBottomWidth: 1,
+                borderBottomWidth: StyleSheet.hairlineWidth,
                 borderBottomColor: c.line,
               }}
             >
@@ -217,14 +268,14 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
                 <Text style={{ fontSize: 14.5, color: c.ink, fontWeight: '500' }}>荷造りリマインド</Text>
                 <Text style={{ fontSize: 12, color: c.ink2, marginTop: 2 }}>前日 19:30</Text>
               </View>
-              <Toggle on={packing} onChange={setPacking} />
+              <Toggle label="荷造りリマインド" on={packing} onChange={setPacking} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14.5, color: c.ink, fontWeight: '500' }}>宿泊する</Text>
                 <Text style={{ fontSize: 12, color: c.ink2, marginTop: 2 }}>チェックイン/アウト前に通知</Text>
               </View>
-              <Toggle on={hasStay} onChange={setHasStay} />
+              <Toggle label="宿泊する" on={hasStay} onChange={setHasStay} />
             </View>
           </View>
           {hasStay ? (
@@ -233,18 +284,51 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
             </View>
           ) : null}
 
-          <View style={{ marginTop: 18 }}>
-            <PrimaryBtn onPress={onSubmit} disabled={!valid}>
-              {mode === 'edit' ? '変更を保存' : '旅程を作成'}
+        </ScrollView>
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 12),
+            backgroundColor: c.page,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: c.line,
+          }}
+        >
+          <View style={contentWidth}>
+            {!valid ? (
+              <Text style={{ fontSize: 12, color: c.ink2, textAlign: 'center', marginBottom: 8 }}>
+                行き先と、1行以上の予定を入力してください
+              </Text>
+            ) : null}
+            <PrimaryBtn onPress={onSubmit} disabled={!valid || saving}>
+              {saving ? '保存中…' : mode === 'edit' ? '変更を保存' : '旅程を作成'}
             </PrimaryBtn>
           </View>
-          {!valid ? (
-            <Text style={{ fontSize: 12, color: c.ink3, textAlign: 'center', marginTop: 10 }}>
-              行き先と、1行以上の予定を入力してください
-            </Text>
-          ) : null}
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
+      {Platform.OS === 'ios' ? (
+        <InputAccessoryView nativeID="itinerary-keyboard">
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'flex-end',
+              backgroundColor: c.surface,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: c.line,
+              paddingHorizontal: 20,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => Keyboard.dismiss()}
+              style={{ paddingVertical: 12, paddingHorizontal: 4 }}
+            >
+              <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>完了</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
     </View>
   );
 }

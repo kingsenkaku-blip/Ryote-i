@@ -4,7 +4,8 @@
 //   ・設定画面から再表示できます
 // ─────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { haptic } from '@/lib/haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/store/ThemeContext';
@@ -38,26 +39,27 @@ export function TutorialScreen() {
 
   const finish = (goAdd: boolean) => {
     setTutorialDone(true);
-    if (goAdd) router.replace('/add');
-    else router.replace('/');
+    router.dismissTo('/');
+    if (goAdd) router.push('/add');
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.page, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       {/* スキップ */}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', padding: 16 }}>
-        <Pressable onPress={() => finish(false)} hitSlop={8}>
-          <Text style={{ color: c.ink3, fontSize: 14, fontWeight: '500' }}>スキップ</Text>
+        <Pressable accessibilityRole="button" onPress={() => finish(false)} hitSlop={8}>
+          <Text style={{ color: c.accent, fontSize: 16, fontWeight: '500' }}>スキップ</Text>
         </Pressable>
       </View>
 
       {/* 中央のコンテンツ */}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36, paddingVertical: 20 }}>
         <View
           style={{
-            width: 96,
-            height: 96,
-            borderRadius: 99,
+            width: 120,
+            height: 120,
+            borderRadius: 36,
+            borderCurve: 'continuous',
             backgroundColor: c.accentSoft,
             alignItems: 'center',
             justifyContent: 'center',
@@ -66,11 +68,11 @@ export function TutorialScreen() {
         >
           <Icon name={current.icon} size={44} color={c.accent} />
         </View>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: c.ink, textAlign: 'center' }}>{current.title}</Text>
-        <Text style={{ fontSize: 15, color: c.ink2, textAlign: 'center', marginTop: 14, lineHeight: 24 }}>
+        <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.4, color: c.ink, textAlign: 'center' }}>{current.title}</Text>
+        <Text style={{ fontSize: 16, color: c.ink2, textAlign: 'center', maxWidth: 420, marginTop: 14, lineHeight: 24 }}>
           {current.body}
         </Text>
-      </View>
+      </ScrollView>
 
       {/* ドット */}
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
@@ -93,13 +95,15 @@ export function TutorialScreen() {
           <>
             <PrimaryBtn onPress={() => finish(true)}>最初の旅程を作成</PrimaryBtn>
             <Pressable onPress={() => finish(false)} style={{ alignItems: 'center', paddingVertical: 10 }}>
-              <Text style={{ color: c.ink2, fontSize: 14, fontWeight: '500' }}>あとで</Text>
+              <Text style={{ color: c.ink2, fontSize: 15, fontWeight: '500' }}>あとで</Text>
             </Pressable>
           </>
         ) : (
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {step > 0 ? (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="前へ"
                 onPress={() => setStep((s) => s - 1)}
                 style={{
                   width: 56,
@@ -115,7 +119,7 @@ export function TutorialScreen() {
               </Pressable>
             ) : null}
             <View style={{ flex: 1 }}>
-              <PrimaryBtn onPress={() => setStep((s) => s + 1)}>次へ</PrimaryBtn>
+              <PrimaryBtn onPress={() => { haptic(); setStep((s) => s + 1); }}>次へ</PrimaryBtn>
             </View>
           </View>
         )}
