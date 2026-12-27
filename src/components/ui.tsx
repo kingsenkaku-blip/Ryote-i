@@ -7,7 +7,10 @@
 // ─────────────────────────────────────────────────────────────
 import React from 'react';
 import {
+  Platform,
   Pressable,
+  StyleSheet,
+  Switch,
   StyleProp,
   Text,
   TextInput,
@@ -18,10 +21,20 @@ import {
 import type { Scope, Severity } from '@/types';
 import { MONO_FONT } from '@/lib/theme';
 import { useColors } from '@/store/ThemeContext';
+import { haptic } from '@/lib/haptics';
 
 /** 等幅テキスト（数字・日時・メタ情報用）。 */
 export function Mono({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[{ fontFamily: MONO_FONT }, style]}>{children}</Text>;
+  return (
+    <Text
+      style={[
+        Platform.OS === 'ios' ? { fontVariant: ['tabular-nums'] } : { fontFamily: MONO_FONT },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
 }
 
 type TagTone = 'neutral' | 'accent' | 'outline';
@@ -40,7 +53,7 @@ export function Tag({ children, tone = 'neutral' }: { children: React.ReactNode;
       style={{
         height: 22,
         paddingHorizontal: 9,
-        borderRadius: 6,
+        borderRadius: 8,
         backgroundColor: t.bg,
         borderWidth: 1,
         borderColor: t.bd,
@@ -62,7 +75,7 @@ export function ScopeTag({ scope }: { scope: Scope }) {
       style={{
         height: 22,
         paddingHorizontal: 9,
-        borderRadius: 6,
+        borderRadius: 8,
         justifyContent: 'center',
         backgroundColor: intl ? c.accent : c.sunken,
       }}
@@ -104,11 +117,37 @@ export function SeverityDots({ level, size = 6 }: { level: Severity; size?: numb
   );
 }
 
-/** ON/OFF トグルスイッチ。 */
-export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+/** ON/OFF トグルスイッチ。iOS では標準のスイッチを使います。 */
+export function Toggle({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+}) {
   const c = useColors();
+  if (Platform.OS === 'ios') {
+    return (
+      <Switch
+        value={on}
+        onValueChange={(v) => {
+          haptic();
+          onChange(v);
+        }}
+        trackColor={{ false: c.dark ? '#484641' : '#dedbd3', true: c.accent }}
+        thumbColor="#ffffff"
+        ios_backgroundColor={c.dark ? '#484641' : '#dedbd3'}
+        accessibilityLabel={label}
+      />
+    );
+  }
   return (
     <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
       onPress={() => onChange(!on)}
       hitSlop={6}
       style={{
@@ -157,23 +196,33 @@ export function SegBar<T extends string>({
 }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.sunken, borderRadius: 10, padding: 3, gap: 3 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: c.sunken, borderRadius: 12, padding: 3, gap: 3 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable
             key={o.value}
-            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              if (!on) haptic();
+              onChange(o.value);
+            }}
             style={{
               flex: 1,
-              height: 34,
-              borderRadius: 7,
+              minHeight: 38,
+              paddingHorizontal: 4,
+              borderRadius: 8,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: on ? c.surface : 'transparent',
+              backgroundColor: on ? (c.dark ? '#3b3934' : c.surface) : 'transparent',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: on ? 0.1 : 0,
+              shadowRadius: 3,
             }}
           >
-            <Text style={{ color: on ? c.ink : c.ink2, fontSize: 13, fontWeight: on ? '600' : '500' }}>
+            <Text style={{ color: on ? c.ink : c.ink2, fontSize: 14, fontWeight: on ? '600' : '500' }}>
               {o.label}
             </Text>
           </Pressable>
@@ -196,16 +245,20 @@ export function PrimaryBtn({
   const c = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={{
+      style={({ pressed }) => ({
         width: '100%',
-        height: 52,
-        borderRadius: 14,
+        minHeight: 52,
+        borderRadius: 16,
+        borderCurve: 'continuous',
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: disabled ? c.sunken : c.accent,
-      }}
+        opacity: pressed ? 0.75 : 1,
+      })}
     >
       <Text style={{ color: disabled ? c.ink3 : c.accentInk, fontSize: 16, fontWeight: '600', letterSpacing: 0.3 }}>
         {children}
@@ -219,13 +272,14 @@ export function GhostBtn({ children, onPress }: { children: React.ReactNode; onP
   const c = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={{
-        height: 44,
+        minHeight: 44,
         paddingHorizontal: 16,
         borderRadius: 12,
-        borderWidth: 1,
-        borderColor: c.lineStrong,
+        borderWidth: 0,
+        backgroundColor: c.sunken,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -258,7 +312,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
   return (
     <View
       style={[
-        { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 16 },
+        { backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line, borderRadius: 20, borderCurve: 'continuous', padding: 16 },
         style,
       ]}
     >
@@ -271,7 +325,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 export function SectionLabel({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const c = useColors();
   return (
-    <Text style={[{ fontSize: 12, color: c.ink2, fontWeight: '600', letterSpacing: 0.5 }, style]}>{children}</Text>
+    <Text style={[{ fontSize: 13, color: c.ink2, fontWeight: '600', letterSpacing: 0 }, style]}>{children}</Text>
   );
 }
 
@@ -290,23 +344,29 @@ export function TextField({
   const c = useColors();
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={{ fontSize: 12, color: c.ink2, fontWeight: '600', marginBottom: 6, letterSpacing: 0.3 }}>
+      <Text style={{ fontSize: 13, color: c.ink2, fontWeight: '600', marginBottom: 6, marginLeft: 2 }}>
         {label}
       </Text>
       <TextInput
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={c.ink3}
+        selectionColor={c.accent}
+        keyboardAppearance={c.dark ? 'dark' : 'light'}
+        clearButtonMode="while-editing"
+        returnKeyType="done"
         style={{
-          height: 46,
-          paddingHorizontal: 14,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: c.lineStrong,
+          minHeight: 50,
+          paddingHorizontal: 16,
+          borderRadius: 14,
+          borderCurve: 'continuous',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.line,
           backgroundColor: c.surface,
           color: c.ink,
-          fontSize: 15,
+          fontSize: 16,
         }}
       />
     </View>

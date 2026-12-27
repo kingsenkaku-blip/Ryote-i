@@ -5,7 +5,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import type { Trip } from '@/types';
-import { D, fmtMD, fmtTime, fmtWD } from '@/lib/datetime';
+import { D, fmtTime } from '@/lib/datetime';
 import { FILLED_KINDS, KIND } from '@/lib/constants';
 import { reminderCountForItem } from '@/features/itinerary/buildReminders';
 import { useColors } from '@/store/ThemeContext';
@@ -33,10 +33,7 @@ export function TimelineItem({
     <View style={{ flexDirection: 'row', gap: 14 }}>
       {/* 時刻 */}
       <View style={{ width: 50, alignItems: 'flex-end', paddingTop: 1 }}>
-        <Mono style={{ fontSize: 14.5, color: c.ink, fontWeight: '500' }}>{fmtTime(t)}</Mono>
-        <Text style={{ fontSize: 10.5, color: c.ink3, marginTop: 2 }}>
-          {fmtMD(t)}({fmtWD(t)})
-        </Text>
+        <Mono style={{ fontSize: 15, color: c.ink, fontWeight: '600' }}>{fmtTime(t)}</Mono>
       </View>
 
       {/* ノードと縦線 */}

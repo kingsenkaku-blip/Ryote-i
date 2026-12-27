@@ -12,7 +12,16 @@ export const WD = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
 /** 文字列または Date を Date に変換します。 */
 export function D(s: string | Date): Date {
-  return s instanceof Date ? s : new Date(s);
+  if (s instanceof Date) return s;
+  // 日付のみの文字列は UTC ではなく端末のローカル日付として扱う。
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) {
+    const d = new Date(0);
+    d.setFullYear(+m[1], +m[2] - 1, +m[3]);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  return new Date(s);
 }
 
 /** 2桁ゼロ埋め。 */

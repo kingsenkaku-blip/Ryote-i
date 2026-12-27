@@ -11,10 +11,16 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.ryotei.app",
       "infoPlist": {
-        "UIBackgroundModes": [
-          "remote-notification"
-        ]
-      }
+        "CFBundleDisplayName": "旅程",
+        "CFBundleDevelopmentRegion": "ja",
+        "CFBundleLocalizations": [
+          "ja",
+          "en"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "buildNumber": "1",
+      "icon": "./assets/images/ios-icon.png"
     },
     "android": {
       "package": "com.asano.takuro",
@@ -34,10 +40,11 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#f4f2ec",
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/ios-splash.png",
           "imageWidth": 120,
           "dark": {
-            "backgroundColor": "#1a1916"
+            "backgroundColor": "#1a1916",
+            "image": "./assets/images/ios-splash-dark.png"
           }
         }
       ],
@@ -45,10 +52,12 @@
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#2f6f5e"
+          "color": "#2f6f5e",
+          "enableBackgroundRemoteNotifications": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/with-ios-compatibility.js"
     ],
     "experiments": {
       "typedRoutes": true

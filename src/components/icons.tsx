@@ -29,7 +29,10 @@ export type IconName =
   | 'trash'
   | 'copy'
   | 'archive'
-  | 'unarchive';
+  | 'unarchive'
+  | 'share'
+  | 'more'
+  | 'map';
 
 interface IconProps {
   name: IconName;
@@ -143,6 +146,24 @@ export function Icon({ name, size = 18, color = '#000', strokeWidth = 1.7 }: Ico
         <Rect x={3.5} y={4.5} width={13} height={3.5} rx={1} {...stroke} />
         <Path d="M5 8v7h10V8" {...stroke} />
         <Path d="M10 14.5V9.5M8 11l2-2 2 2" {...stroke} />
+      </>
+    ),
+    share: (
+      <>
+        <Path d="M10 13V2.5M6.5 6L10 2.5 13.5 6" {...stroke} />
+        <Path d="M6.5 9H4v8.5h12V9h-2.5" {...stroke} />
+      </>
+    ),
+    more: (
+      <>
+        <Circle cx="4" cy="10" r="1.5" fill={color} stroke="none" />
+        <Circle cx="10" cy="10" r="1.5" fill={color} stroke="none" />
+        <Circle cx="16" cy="10" r="1.5" fill={color} stroke="none" />
+      </>
+    ),
+    map: (
+      <>
+        <Path d="M2.5 5l5-2 5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12" {...stroke} />
       </>
     ),
   };

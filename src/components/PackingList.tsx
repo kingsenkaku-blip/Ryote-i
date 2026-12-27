@@ -3,7 +3,8 @@
 //   ・追加 / 編集 / 削除 / チェック完了
 // ─────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { haptic } from '@/lib/haptics';
 import type { PackingItem } from '@/types';
 import { useColors } from '@/store/ThemeContext';
 import { useTrips } from '@/store/TripsContext';
@@ -21,7 +22,11 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
   const submitNew = () => {
     const label = draft.trim();
     if (!label) return;
-    void addPackingItem(tripId, label);
+    haptic();
+    void addPackingItem(tripId, label).catch(() => {
+      setDraft((current) => current || label);
+      Alert.alert('保存できませんでした', 'もう一度お試しください。');
+    });
     setDraft('');
   };
 
@@ -39,12 +44,21 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
   };
 
   return (
-    <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 6 }}>
+    <View style={{ backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line, borderRadius: 20, borderCurve: 'continuous', padding: 6 }}>
       {items.length > 0 ? (
-        <Text style={{ fontSize: 11, color: c.ink3, paddingHorizontal: 10, paddingTop: 6 }}>
-          {doneCount}/{items.length} 完了
+        <View style={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 8 }}>
+          <Text style={{ fontSize: 13, color: c.ink2, marginBottom: 8 }}>
+            {doneCount}/{items.length} 完了
+          </Text>
+          <View style={{ height: 5, borderRadius: 99, backgroundColor: c.sunken, overflow: 'hidden' }}>
+            <View style={{ height: 5, width: `${(doneCount / items.length) * 100}%`, backgroundColor: c.accent, borderRadius: 99 }} />
+          </View>
+        </View>
+      ) : (
+        <Text style={{ fontSize: 14, color: c.ink2, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 4, lineHeight: 21 }}>
+          旅行に持っていくものを追加して、準備できたものからチェックしましょう。
         </Text>
-      ) : null}
+      )}
 
       {items.map((item, i) => (
         <View
@@ -55,18 +69,24 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
             gap: 12,
             paddingVertical: 11,
             paddingHorizontal: 10,
-            borderTopWidth: i === 0 ? 0 : 1,
+            borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
             borderTopColor: c.line,
           }}
         >
           {/* チェックボックス */}
           <Pressable
-            onPress={() => togglePackingItem(tripId, item.id)}
-            hitSlop={6}
+            accessibilityRole="checkbox"
+            accessibilityLabel={item.label}
+            accessibilityState={{ checked: item.done }}
+            onPress={() => {
+              haptic();
+              void togglePackingItem(tripId, item.id);
+            }}
+            hitSlop={8}
             style={{
-              width: 24,
-              height: 24,
-              borderRadius: 7,
+              width: 26,
+              height: 26,
+              borderRadius: 13,
               borderWidth: 1.6,
               borderColor: item.done ? c.accent : c.lineStrong,
               backgroundColor: item.done ? c.accent : 'transparent',
@@ -80,18 +100,20 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
           {/* ラベル（編集中は入力欄） */}
           {editingId === item.id ? (
             <TextInput
+              accessibilityLabel="持ち物を編集"
+              keyboardAppearance={c.dark ? 'dark' : 'light'}
               value={editText}
               onChangeText={setEditText}
               onBlur={commitEdit}
               onSubmitEditing={commitEdit}
               autoFocus
-              style={{ flex: 1, fontSize: 15, color: c.ink, paddingVertical: 0 }}
+              style={{ flex: 1, fontSize: 16, color: c.ink, paddingVertical: 4 }}
             />
           ) : (
             <Pressable style={{ flex: 1 }} onPress={() => startEdit(item)}>
               <Text
                 style={{
-                  fontSize: 15,
+                  fontSize: 16,
                   color: item.done ? c.ink3 : c.ink,
                   textDecorationLine: item.done ? 'line-through' : 'none',
                 }}
@@ -102,10 +124,10 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
           )}
 
           {/* 編集・削除 */}
-          <Pressable onPress={() => startEdit(item)} hitSlop={6}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${item.label}を編集`} onPress={() => startEdit(item)} hitSlop={10}>
             <Icon name="edit" size={17} color={c.ink3} />
           </Pressable>
-          <Pressable onPress={() => deletePackingItem(tripId, item.id)} hitSlop={6}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${item.label}を削除`} onPress={() => deletePackingItem(tripId, item.id)} hitSlop={10}>
             <Icon name="trash" size={17} color={c.ink3} />
           </Pressable>
         </View>
@@ -119,22 +141,24 @@ export function PackingList({ tripId, items }: { tripId: string; items: PackingI
           gap: 10,
           paddingVertical: 10,
           paddingHorizontal: 10,
-          borderTopWidth: items.length === 0 ? 0 : 1,
+          borderTopWidth: items.length === 0 ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: c.line,
         }}
       >
         <Icon name="plus" size={18} color={c.ink3} />
         <TextInput
+          accessibilityLabel="持ち物を追加"
+          keyboardAppearance={c.dark ? 'dark' : 'light'}
           value={draft}
           onChangeText={setDraft}
           onSubmitEditing={submitNew}
           placeholder="持ち物を追加（例: パスポート）"
           placeholderTextColor={c.ink3}
           returnKeyType="done"
-          style={{ flex: 1, fontSize: 15, color: c.ink, paddingVertical: 0 }}
+          style={{ flex: 1, fontSize: 16, color: c.ink, paddingVertical: 4 }}
         />
         {draft.trim() ? (
-          <Pressable onPress={submitNew} hitSlop={6}>
+          <Pressable accessibilityRole="button" onPress={submitNew} hitSlop={10}>
             <Text style={{ color: c.accent, fontSize: 14, fontWeight: '600' }}>追加</Text>
           </Pressable>
         ) : null}

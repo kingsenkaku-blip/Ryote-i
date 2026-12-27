@@ -4,8 +4,8 @@
 // prefs.themeMode（system / light / dark）と端末の useColorScheme() から
 // 実際の配色を決め、useColors() で各画面に配ります。
 // ─────────────────────────────────────────────────────────────
-import React, { createContext, useContext, useMemo } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useContext, useEffect, useMemo } from 'react';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import type { Colors } from '@/lib/theme';
 import { makeTheme } from '@/lib/theme';
 import { usePreferences } from './PreferencesContext';
@@ -25,6 +25,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (prefs.themeMode === 'system') return system === 'dark';
     return prefs.themeMode === 'dark';
   }, [prefs.themeMode, system]);
+
+  // アラートやタブバーなど、iOS 標準の UI もアプリ内の外観設定に合わせる。
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    Appearance.setColorScheme(prefs.themeMode === 'system' ? null : prefs.themeMode);
+  }, [prefs.themeMode]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({ colors: makeTheme(isDark), isDark }),

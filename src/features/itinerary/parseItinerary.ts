@@ -48,9 +48,13 @@ export function parseItinerary(text: string, year: number = new Date().getFullYe
 
   lines.forEach((line) => {
     let s = line;
+    // 日本語キーボードの全角数字・記号も日時として読み取る。
+    // 1文字ずつ変換するため、予定名は元の表記を保持できる。
+    const normalize = (text: string) =>
+      text.replace(/[０-９／：]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 
     // 日付（M/D・M月D日）。見つかれば以降の行へ引き継ぐ。
-    const dm = s.match(/^(\d{1,2})\s*[/月]\s*(\d{1,2})日?/);
+    const dm = normalize(s).match(/^(\d{1,2})\s*[/月]\s*(\d{1,2})日?/);
     if (dm) {
       curM = +dm[1];
       curD = +dm[2];
@@ -61,7 +65,7 @@ export function parseItinerary(text: string, year: number = new Date().getFullYe
     let h = 9;
     let m = 0;
     let hasTime = false;
-    const tm = s.match(/(\d{1,2})\s*[:時]\s*(\d{1,2})?/);
+    const tm = normalize(s).match(/(\d{1,2})\s*[:時]\s*(\d{1,2})?/);
     if (tm) {
       h = +tm[1];
       m = tm[2] ? +tm[2] : 0;

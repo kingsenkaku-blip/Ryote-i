@@ -1,15 +1,18 @@
-// ─────────────────────────────────────────────────────────────
-// 画面ヘッダー（カスタム。ステータスバー直下に置く）
-// design_reference の Header / RoundBtn を RN 化したもの。
-// ─────────────────────────────────────────────────────────────
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from './icons';
-import { Mono } from './ui';
 import { useColors } from '@/store/ThemeContext';
 
-/** 丸いアイコンボタン（戻る・追加など）。 */
+const LABELS: Partial<Record<IconName, string>> = {
+  back: '戻る',
+  plus: '旅程を追加',
+  edit: '編集',
+  close: '閉じる',
+  share: '旅程を共有',
+  more: 'その他の操作',
+};
+
 export function RoundBtn({
   icon,
   onPress,
@@ -22,20 +25,21 @@ export function RoundBtn({
   const c = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={LABELS[icon] ?? icon}
       onPress={onPress}
-      hitSlop={6}
-      style={{
-        width: 40,
-        height: 40,
-        borderRadius: 99,
+      hitSlop={4}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: accent ? 0 : 1,
-        borderColor: c.lineStrong,
         backgroundColor: accent ? c.accent : c.surface,
-      }}
+        opacity: pressed ? 0.6 : 1,
+      })}
     >
-      <Icon name={icon} size={19} color={accent ? c.accentInk : c.ink} />
+      <Icon name={icon} size={21} color={accent ? c.accentInk : c.accent} strokeWidth={2} />
     </Pressable>
   );
 }
@@ -53,28 +57,60 @@ export function Header({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: c.page }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          paddingHorizontal: 20,
-          paddingTop: 8,
-          paddingBottom: 14,
-          minHeight: 52,
-        }}
-      >
-        {left}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 9 }}>
-            <Text style={{ fontSize: 21, fontWeight: '700', letterSpacing: 0.5, color: c.ink }}>{title}</Text>
-            {sub ? <Mono style={{ fontSize: 11, color: c.ink3, letterSpacing: 1 }}>{sub}</Mono> : null}
-          </View>
+      {left ? (
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 760,
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            paddingHorizontal: 16,
+            paddingTop: 8,
+            paddingBottom: 10,
+            minHeight: 52,
+          }}
+        >
+          {left}
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.ink, textAlign: 'center' }}
+          >
+            {title}
+          </Text>
+          <View style={{ minWidth: 44, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>{right}</View>
         </View>
-        {right}
-      </View>
+      ) : (
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 760,
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingHorizontal: 20,
+            paddingTop: 14,
+            paddingBottom: 16,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              accessibilityRole="header"
+              style={{ fontSize: 34, fontWeight: '800', letterSpacing: -0.5, color: c.ink }}
+            >
+              {title}
+            </Text>
+            {sub ? <Text style={{ fontSize: 14, color: c.ink2, marginTop: 3 }}>{sub}</Text> : null}
+          </View>
+          {right}
+        </View>
+      )}
     </View>
   );
 }
