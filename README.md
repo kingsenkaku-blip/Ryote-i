@@ -49,15 +49,36 @@ npx expo start
 
 > **通知についての注意**：iOS の実機通知は Expo Go でも動作確認できますが、より確実に試すには
 > 後述の **開発ビルド（development build）** または本番ビルドの使用を推奨します。
-> シミュレータや Web では通知は登録されません。
+> Web では通知は登録されません。iOS シミュレーターではローカル通知を確認できます。
 
 ---
+
+## iOS アプリとして起動する（Mac）
+
+Xcode と CocoaPods をインストールした Mac で、次のコマンドを実行します。
+初回実行時に iOS プロジェクトが生成され、シミュレーターにアプリがインストールされます。
+
+```bash
+npm install
+npm run ios
+```
+
+Xcode で直接開く場合は、`npm run prebuild:ios` を実行してから
+`ios/Ryotei.xcworkspace` を開いてください。実機へのインストールには、
+Xcode の Signing & Capabilities で Apple Developer のチームを設定します。
+`ios/` は `app.json` から生成されるため、設定変更は `app.json` に行います。
+
+- 通知をタップすると、該当する旅程が開きます。
+- 旅程詳細から、iOS の共有シートで旅程を共有したり、Apple マップで場所を開いたりできます。
+- ホーム画面で旅程を長押しすると、編集・複製・アーカイブができます。
+- 通知の許可は、最初の旅程を保存したとき、または通知・設定画面からリクエストします。
 
 ## よく使うコマンド
 
 | コマンド | 説明 |
 |---|---|
 | `npm start` / `npx expo start` | 開発サーバー起動 |
+| `npm run ios` | iOS アプリをビルドしてシミュレーターで起動 |
 | `npm test` | ユニットテスト（パーサ・通知エンジン）を実行 |
 | `npm run typecheck` | TypeScript の型チェック（`tsc --noEmit`） |
 | `npm run lint` | ESLint |
@@ -161,7 +182,8 @@ eas build -p ios
   ```powershell
   eas build -p ios --profile development
   ```
-- ビルドプロファイルは `eas.json` で定義しています（development / preview / production）。
+- ビルドプロファイルは `eas.json` で定義しています（preview / ios-simulator / production）。
+- シミュレーター用のビルドは `eas build -p ios --profile ios-simulator` で作成できます。
 - App Store 配布には **有料の Apple Developer Program** が必要です。
 
 ---
