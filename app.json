@@ -56,7 +56,8 @@
           "enableBackgroundRemoteNotifications": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/with-ios-compatibility.js"
     ],
     "experiments": {
       "typedRoutes": true
