@@ -3,10 +3,9 @@
 //   ・大まかなテキストを入力するとリアルタイムでパース＆リスト化
 //   ・mode='edit' のときは既存の旅程を読み込んで上書き保存
 // ─────────────────────────────────────────────────────────────
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  InputAccessoryView,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -64,6 +63,18 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const insets = useSafeAreaInsets();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [itineraryFocused, setItineraryFocused] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const editYear = existing ? Number(existing.start.slice(0, 4)) : undefined;
   const items = useMemo(() => parseItinerary(raw, editYear), [raw, editYear]);
@@ -155,10 +166,11 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
           </Text>
           <TextInput
             accessibilityLabel="大まかな旅程"
+            onFocus={() => setItineraryFocused(true)}
+            onBlur={() => setItineraryFocused(false)}
             value={raw}
             onChangeText={setRaw}
             multiline
-            inputAccessoryViewID={Platform.OS === 'ios' ? 'itinerary-keyboard' : undefined}
             keyboardAppearance={c.dark ? 'dark' : 'light'}
             selectionColor={c.accent}
             placeholder={'6/12 7:09 のぞみ211号\n9:30 京都駅\n12:00 清水寺'}
@@ -289,14 +301,23 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
           style={{
             paddingHorizontal: 20,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom, 12),
+            paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 12),
             backgroundColor: c.page,
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: c.line,
           }}
         >
           <View style={contentWidth}>
-            {!valid ? (
+            {keyboardVisible || itineraryFocused ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <Text style={{ flex: 1, fontSize: 12, color: c.ink2 }}>
+                  {!valid ? '行き先と、1行以上の予定を入力してください' : ''}
+                </Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="キーボードを閉じる" onPress={() => Keyboard.dismiss()} hitSlop={8}>
+                  <Text style={{ color: c.accent, fontSize: 15, fontWeight: '600' }}>完了</Text>
+                </Pressable>
+              </View>
+            ) : !valid ? (
               <Text style={{ fontSize: 12, color: c.ink2, textAlign: 'center', marginBottom: 8 }}>
                 行き先と、1行以上の予定を入力してください
               </Text>
@@ -307,28 +328,6 @@ export function AddScreen({ mode = 'add', tripId }: { mode?: 'add' | 'edit'; tri
           </View>
         </View>
       </KeyboardAvoidingView>
-      {Platform.OS === 'ios' ? (
-        <InputAccessoryView nativeID="itinerary-keyboard">
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'flex-end',
-              backgroundColor: c.surface,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: c.line,
-              paddingHorizontal: 20,
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => Keyboard.dismiss()}
-              style={{ paddingVertical: 12, paddingHorizontal: 4 }}
-            >
-              <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>完了</Text>
-            </Pressable>
-          </View>
-        </InputAccessoryView>
-      ) : null}
     </View>
   );
 }
